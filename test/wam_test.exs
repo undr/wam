@@ -36,6 +36,51 @@ defmodule WAMTest do
     end
   end
 
+  describe "zero weights" do
+    test "a muted value is never drawn, whatever rng is handed in" do
+      wam = WAM.new([{:a, 10}, {:muted, 0}, {:c, 5}])
+
+      for index <- 0..2, rng <- [0.0, 0.25, 0.5, 0.75, 1.0, 1.1, 2.0] do
+        assert WAM.get(wam, index, rng) != :muted
+      end
+    end
+
+    test "several muted values are all unreachable at once" do
+      wam = WAM.new([{:a, 0}, {:b, 7}, {:c, 0}, {:d, 3}, {:e, 0}])
+
+      for index <- 0..4, rng <- [0.0, 0.25, 0.5, 0.75, 1.0, 1.1] do
+        assert WAM.get(wam, index, rng) in [:b, :d]
+      end
+    end
+
+    test "a muted value carries a probability of exactly 0.0" do
+      wam = WAM.new([{:a, 10}, {:muted, 0}, {:c, 5}])
+
+      assert elem(wam.probs, 1) === 0.0
+    end
+  end
+
+  describe "&at/3 and &fetch_at/2" do
+    test "read the value at an index without drawing" do
+      wam = WAM.new([{:a, 10}, {:b, 4}, {:c, 5}])
+
+      assert WAM.at(wam, 0) == :a
+      assert WAM.at(wam, 1) == :b
+      assert WAM.at(wam, 2) == :c
+      assert WAM.fetch_at(wam, 0) == {:ok, :a}
+    end
+
+    test "fall back for an index out of range" do
+      wam = WAM.new([{:a, 10}, {:b, 4}])
+
+      assert WAM.at(wam, 2) == nil
+      assert WAM.at(wam, 2, :none) == :none
+      assert WAM.at(wam, -1, :none) == :none
+      assert WAM.fetch_at(wam, 5) == {:error, :invalid_index}
+      assert WAM.fetch_at(wam, -1) == {:error, :invalid_index}
+    end
+  end
+
   describe "&new/1" do
     test "map with weights" do
       wam = WAM.new(%{1 => 10, 2 => 4, 3 => 5})
@@ -43,7 +88,7 @@ defmodule WAMTest do
         %WAM{
           aliases: {0, 0, 0},
           values: {1, 2, 3},
-          probs: {0.0, 0.3684210526315789, 0.21052631578947364},
+          probs: {1.0, 0.6315789473684211, 0.7894736842105263},
           size: 3
         } == wam
       )
@@ -55,7 +100,7 @@ defmodule WAMTest do
         %WAM{
           aliases: {0, 0, 0},
           values: {1, 2, 3},
-          probs: {1.0, 0.3684210526315789, 0.21052631578947367},
+          probs: {1.0, 0.631578947368421, 0.7894736842105263},
           size: 3
         } == wam
       )
@@ -67,7 +112,7 @@ defmodule WAMTest do
         %WAM{
           aliases: {0, 0, 0},
           values: {1, 2, 3},
-          probs: {0.0, 0.3684210526315789, 0.21052631578947364},
+          probs: {1.0, 0.6315789473684211, 0.7894736842105263},
           size: 3
         } == wam
       )
@@ -79,7 +124,7 @@ defmodule WAMTest do
         %WAM{
           aliases: {0, 0, 0},
           values: {1, 2, 3},
-          probs: {1.0, 0.3684210526315789, 0.21052631578947367},
+          probs: {1.0, 0.631578947368421, 0.7894736842105263},
           size: 3
         } == wam
       )
@@ -93,7 +138,7 @@ defmodule WAMTest do
         %WAM{
           aliases: {0, 0, 0},
           values: {1, 2, 3},
-          probs: {0.0, 0.3684210526315789, 0.21052631578947364},
+          probs: {1.0, 0.6315789473684211, 0.7894736842105263},
           size: 3
         } == wam
       )
@@ -105,7 +150,7 @@ defmodule WAMTest do
         %WAM{
           aliases: {0, 0, 0},
           values: {1, 2, 3},
-          probs: {1.0, 0.3684210526315789, 0.21052631578947367},
+          probs: {1.0, 0.631578947368421, 0.7894736842105263},
           size: 3
         } == wam
       )
