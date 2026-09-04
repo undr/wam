@@ -60,6 +60,27 @@ defmodule WAMTest do
     end
   end
 
+  describe "weights that sum to zero" do
+    test "integer zeros are refused" do
+      assert_raise(ArgumentError, fn -> WAM.new([{:a, 0}, {:b, 0}]) end)
+    end
+
+    test "float zeros are refused the same way integer zeros are" do
+      assert_raise(ArgumentError, fn -> WAM.new([{:a, 0.0}, {:b, 0.0}]) end)
+    end
+
+    test "a single value weighted zero is refused" do
+      assert_raise(ArgumentError, fn -> WAM.new([{:only, 0}]) end)
+    end
+
+    test "the message says nothing is drawable" do
+      message = assert_raise(ArgumentError, fn -> WAM.new(%{a: 0, b: 0}) end).message
+
+      assert message =~ "sum to 0"
+      assert message =~ "nothing is drawable"
+    end
+  end
+
   describe "&at/3 and &fetch_at/2" do
     test "read the value at an index without drawing" do
       wam = WAM.new([{:a, 10}, {:b, 4}, {:c, 5}])

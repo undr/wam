@@ -18,6 +18,26 @@ defmodule WAM do
   can rely on that.
 
   Reading a slot without drawing is `at/3`, not `get/4` with a sentinel `rng`.
+
+  ## Weights that sum to zero
+
+  The muting above works because a zero-weight slot is paired away with a slot
+  heavier than the mean. When the weights sum to `0` there is no heavy slot to
+  pair with: `separate_weight/2` puts every slot below the mean, the pairing loop
+  never rewrites an alias, and each slot keeps the identity alias it started with.
+  A slot whose alias is itself is returned by the draw for **any** value of
+  `probs` — `rng < probs[i]` picks `i` and `rng >= probs[i]` picks `aliases[i]`,
+  which is also `i`. Unreachability is therefore not a state this structure can
+  express, and `new/1` raises `ArgumentError` rather than handing back a table
+  that cannot honour what its weights say.
+
+  Before 0.3.0 that case answered a table of `probs` filled with `1.0`, which drew
+  **uniformly** over values every one of which had been muted. That was a defect,
+  not a policy: a caller that mutes a whole set by weight got a value back instead
+  of an error. The clause also stood on a literal `0` in the head, which does not
+  match `0.0`, so float zeros fell through to the general clause and died with an
+  `ArithmeticError` instead — one meaning, two incompatible behaviours. The guard
+  is now `when sum == 0`, so integer and float zero are the same case.
   """
 
   defstruct [:values, :probs, :aliases, :size]
@@ -109,8 +129,14 @@ defmodule WAM do
     generate_tables(weights, Enum.sum(weights), size)
   end
 
-  defp generate_tables(_weights, 0, size) do
-    {identity_aliases(size), Tuple.duplicate(1.0, size)}
+  # The guard, not a literal `0` in the head: an integer zero and a float zero say
+  # the same thing about the weights and must reach the same clause.
+  defp generate_tables(_weights, sum, _size) when sum == 0 do
+    raise ArgumentError,
+          "cannot build a WAM whose weights sum to 0: with no slot above the mean " <>
+            "every alias points at its own slot, so no value is unreachable whatever " <>
+            "`probs` holds and nothing is drawable. A weight of 0 mutes its slot only " <>
+            "beside at least one positive weight."
   end
 
   defp generate_tables(weights, sum, size) do
