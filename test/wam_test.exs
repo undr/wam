@@ -1,6 +1,8 @@
 defmodule WAMTest do
   use ExUnit.Case
 
+  doctest WAM
+
   @base 10000
 
   describe "correctness" do
@@ -57,6 +59,29 @@ defmodule WAMTest do
       wam = WAM.new([{:a, 10}, {:muted, 0}, {:c, 5}])
 
       assert elem(wam.probs, 1) === 0.0
+    end
+  end
+
+  describe "an index outside the table" do
+    test "is refused by the drawing functions, in both directions" do
+      wam = WAM.new([{:a, 10}, {:b, 4}])
+
+      for index <- [2, 5, -1, -10] do
+        assert WAM.index(wam, index, 0.5) == {:error, :invalid_index}
+        assert WAM.fetch(wam, index, 0.5) == {:error, :invalid_index}
+        assert WAM.get(wam, index, 0.5) == nil
+        assert WAM.get(wam, index, 0.5, :none) == :none
+      end
+    end
+
+    test "is refused by the reading functions, in both directions" do
+      wam = WAM.new([{:a, 10}, {:b, 4}])
+
+      for index <- [2, 5, -1, -10] do
+        assert WAM.fetch_at(wam, index) == {:error, :invalid_index}
+        assert WAM.at(wam, index) == nil
+        assert WAM.at(wam, index, :none) == :none
+      end
     end
   end
 

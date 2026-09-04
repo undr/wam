@@ -4,12 +4,22 @@ defmodule WAM.MixProject do
   def project do
     [
       app: :wam,
-      version: "0.2.0",
+      version: "0.3.0",
       elixir: "~> 1.18",
       start_permanent: Mix.env() == :prod,
+      name: "WAM",
+      source_url: "https://github.com/undr/wam",
       description: description(),
       package: package(),
+      docs: docs(),
       deps: deps()
+    ]
+  end
+
+  def docs do
+    [
+      main: "WAM",
+      extras: ["README.md"]
     ]
   end
 
