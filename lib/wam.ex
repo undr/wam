@@ -14,7 +14,7 @@ defmodule WAM do
 
       def deps do
         [
-          {:wam, "~> 0.3.0"}
+          {:wam, "~> 0.3.1"}
         ]
       end
 
@@ -324,9 +324,26 @@ defmodule WAM do
     {:error, :invalid_index}
   end
 
+  # Reserve exponent headroom for summing the largest weights and dividing
+  # the smallest positive total by the bucket count. Use a power of two to
+  # avoid rounding normal results. Ordinary tables keep their original weights.
+  @scale :math.pow(2.0, 256)
+  @upper :math.pow(2.0, 768)
+  @lower 1 / @upper
+
   defp generate(weights, size) do
+    weights = rescale(weights, Enum.max(weights, fn -> 0 end))
     generate_tables(weights, Enum.sum(weights), size)
   end
+
+  defp rescale(weights, largest) when largest > @upper,
+    do: Enum.map(weights, &(&1 / @scale))
+
+  defp rescale(weights, largest) when largest > 0 and largest < @lower,
+    do: Enum.map(weights, &(&1 * @scale))
+
+  defp rescale(weights, _largest),
+    do: weights
 
   # The guard, not a literal `0` in the head: an integer zero and a float zero say
   # the same thing about the weights and must reach the same clause.

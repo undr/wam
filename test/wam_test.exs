@@ -39,6 +39,29 @@ defmodule WAMTest do
   end
 
   describe "zero weights" do
+    test "extreme scales preserve equal shares and mute the zero-weight slot" do
+      for weight <- [5.0e-324, 1.0e-323, 1.0e308, 1.7976931348623157e308],
+          table <- [WAM.new(a: weight, b: weight, off: 0), WAM.new([:a, :b, :off], [weight, weight, 0])] do
+        assert shares(table) == %{a: 0.5, b: 0.5, off: 0.0}
+
+        for index <- 0..(table.size - 1), sample <- [0.0, 1 - :math.pow(2, -53)] do
+          assert WAM.get(table, index, sample) in [:a, :b]
+        end
+      end
+    end
+
+    test "a single positive subnormal weight fills every bucket" do
+      table = WAM.new(active: 5.0e-324, off: 0)
+      assert shares(table) == %{active: 1.0, off: 0.0}
+    end
+
+    test "rescaling preserves unequal shares with several muted slots" do
+      for weight <- [5.0e-324, 4.0e307] do
+        table = WAM.new(a: weight, off: 0, b: 3 * weight, muted: 0.0)
+        assert shares(table) == %{a: 0.25, off: 0.0, b: 0.75, muted: 0.0}
+      end
+    end
+
     test "a muted value is never drawn, whatever rng is handed in" do
       wam = WAM.new([{:a, 10}, {:muted, 0}, {:c, 5}])
 
@@ -60,6 +83,20 @@ defmodule WAMTest do
 
       assert elem(wam.probs, 1) === 0.0
     end
+  end
+
+  defp shares(table) do
+    0..(table.size - 1)
+    |> Enum.reduce(%{}, fn index, totals ->
+      kept = elem(table.probs, index)
+      value = WAM.at(table, index)
+      other = WAM.at(table, elem(table.aliases, index))
+
+      totals
+      |> Map.update(value, kept, &(&1 + kept))
+      |> Map.update(other, 1 - kept, &(&1 + (1 - kept)))
+    end)
+    |> Map.new(fn {value, total} -> {value, total / table.size} end)
   end
 
   describe "an index outside the table" do

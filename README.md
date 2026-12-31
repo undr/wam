@@ -10,10 +10,14 @@ by adding `wam` to your list of dependencies in `mix.exs`:
 ```elixir
 def deps do
   [
-    {:wam, "~> 0.3.0"}
+    {:wam, "~> 0.3.1"}
   ]
 end
 ```
+
+## Upgrading from 0.3.0
+
+Both constructors rescale extreme weights before computing the mean. This keeps muted slots unreachable when the positive weights are subnormal and prevents the sum of large floats from overflowing. Rebuild any saved tables that used such weights.
 
 ## Upgrading from 0.2.x
 
